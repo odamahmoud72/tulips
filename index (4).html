@@ -1,0 +1,649 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05050a">
+<title>bouquet</title>
+<style>
+html,
+body {
+    margin: 0;
+    height: 100%;
+    background: #05050a;
+}
+
+.bq-page {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 100%;
+    padding: 0;
+    background: #05050a;
+    color: #ffe6ee;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, "Noto Sans Arabic", sans-serif;
+}
+
+.bq-stage {
+    width: 100%;
+    max-width: 420px;
+    aspect-ratio: 1 / 1.12;
+}
+
+.bq-canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.bq-cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 92px;
+    padding: 2px 24px 18px;
+    transition: opacity 0.6s ease;
+}
+
+.bq-cta.is-gone {
+    opacity: 0;
+    pointer-events: none;
+}
+
+.bq-start {
+    appearance: none;
+    border: 0;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 19px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    line-height: 1;
+    color: #3a0a1c;
+    padding: 17px 48px;
+    border-radius: 999px;
+    background: linear-gradient(180deg, #ffe0e9 0%, #ffa9c4 55%, #f4839f 100%);
+    box-shadow:
+        0 10px 26px rgba(255, 116, 158, 0.24),
+        0 2px 0 rgba(255, 255, 255, 0.55) inset;
+    animation: bq-pulse 2.8s ease-in-out infinite;
+    transition: transform 0.16s ease;
+}
+
+.bq-start:hover {
+    transform: translateY(-1px);
+}
+
+.bq-start:active {
+    transform: translateY(1px) scale(0.985);
+}
+
+.bq-start:focus-visible {
+    outline: 2px solid #ffd2e0;
+    outline-offset: 5px;
+}
+
+@keyframes bq-pulse {
+    0%,
+    100% {
+        box-shadow:
+            0 10px 24px rgba(255, 116, 158, 0.2),
+            0 2px 0 rgba(255, 255, 255, 0.55) inset;
+    }
+    50% {
+        box-shadow:
+            0 12px 40px rgba(255, 116, 158, 0.46),
+            0 2px 0 rgba(255, 255, 255, 0.55) inset;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bq-start {
+        animation: none;
+    }
+    .bq-cta {
+        transition: none;
+    }
+}
+.bq-note {
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 7px;
+    width: 100%;
+    max-width: 330px;
+    padding: 6px 26px 22px;
+    text-align: center;
+    font-size: 13.5px;
+    line-height: 1.55;
+    letter-spacing: 0.005em;
+    color: #ffd7e5;
+    opacity: 0;
+    transform: translateY(7px);
+    transition: opacity 1.6s ease, transform 1.6s ease;
+    pointer-events: none;
+}
+
+.bq-note.is-in {
+    opacity: 0.8;
+    transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .bq-note {
+        transition: none;
+    }
+}
+</style>
+</head>
+<body>
+<div class="bq-page">
+    <div class="bq-stage">
+        <canvas id="art" class="bq-canvas" role="img" aria-label="a bouquet of pink lilies drawn bead by bead"></canvas>
+    </div>
+    <div class="bq-cta" id="cta">
+        <button type="button" class="bq-start" id="start">start</button>
+    </div>
+    <div class="bq-note" id="note">
+        <span>For you, Ree2tyy 🌷</span>
+        <span>I couldn't hand you flowers today, so I grew you some.</span>
+    </div>
+</div>
+<script>
+// Pink lilies, baby's breath and kraft paper, drawn bead by bead in canvas 2D.
+// Everything is a pure function of time, so any moment can be rendered exactly.
+
+const ART_W = 1;
+const ART_H = 1.12;
+const BEAD = 0.0078;
+const GROW_END = 5.4;
+
+const TAU = Math.PI * 2;
+
+function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+const smooth = (a, b, v) => {
+  const t = clamp((v - a) / (b - a), 0, 1);
+  return t * t * (3 - 2 * t);
+};
+const lerp = (a, b, t) => a + (b - a) * t;
+const mix = (c1, c2, t) => [lerp(c1[0], c2[0], t), lerp(c1[1], c2[1], t), lerp(c1[2], c2[2], t)];
+const css = (c) =>
+  `rgb(${Math.round(clamp(c[0], 0, 255))},${Math.round(clamp(c[1], 0, 255))},${Math.round(clamp(c[2], 0, 255))})`;
+
+// ------------------------------------------------------------------- palette
+
+const PINK_DEEP = [186, 56, 106];
+const PINK_MID = [226, 106, 150];
+const PINK_LIGHT = [243, 160, 190];
+const EDGE_CREAM = [252, 238, 238];
+const THROAT_GREEN = [216, 232, 190];
+const THROAT_WHITE = [246, 250, 238];
+const ANTHER = [222, 96, 40];
+const ANTHER_LIGHT = [246, 154, 70];
+const FILAMENT = [212, 228, 186];
+const KRAFT_DARK = [52, 36, 24];
+const KRAFT_MID = [140, 102, 68];
+const KRAFT_LIGHT = [206, 170, 126];
+const LEAF_DARK = [30, 60, 36];
+const LEAF_MID = [72, 122, 66];
+const LEAF_LIGHT = [148, 188, 118];
+const BB_WHITE = [251, 251, 245];
+const BB_SHADE = [206, 210, 194];
+const BB_STEM = [98, 136, 92];
+
+function push(out, x, y, col, delay, sz) {
+  out.push({
+    x,
+    y,
+    c: css(col),
+    hot: css(mix(col, [255, 246, 250], 0.45)),
+    delay,
+    sz: sz === undefined ? 1 : sz,
+  });
+}
+
+// ---------------------------------------------------------------- the wrap
+
+const CX = 0.5;
+const RIM = 0.5;
+const TIP = 0.96;
+const HALF_TOP = 0.33;
+
+function wrapRimY(x) {
+  const q = clamp((x - CX) / HALF_TOP, -1, 1);
+  return 0.5 + 0.075 * (1 - q * q) + 0.006 * Math.sin(q * 9);
+}
+
+function wrapHalf(t) {
+  return HALF_TOP * Math.pow(1 - t, 0.9) + 0.004;
+}
+
+function wrap(out, rnd, delay0, delaySpan) {
+  for (let x = CX - HALF_TOP - 0.01; x <= CX + HALF_TOP + 0.01; x += BEAD) {
+    const top = wrapRimY(x);
+    for (let y = top; y <= TIP; y += BEAD) {
+      const t = (y - RIM) / (TIP - RIM);
+      if (t < 0) continue;
+      if (Math.abs(x - CX) > wrapHalf(t)) continue;
+      const q = (x - CX) / HALF_TOP;
+      const pleat = Math.pow(Math.abs(Math.sin(q * 11 + 0.35)), 0.55);
+      const grain = 0.5 + (rnd() - 0.5) * 0.5;
+      const rim = 1 - smooth(0, 0.03, y - top);
+      let b = 0.1 + 0.5 * pleat + 0.16 * grain + 0.4 * rim;
+      b *= 0.66 + 0.34 * (1 - t);
+      const col = mix(KRAFT_DARK, KRAFT_MID, clamp(b * 1.5, 0, 1));
+      const col2 = mix(col, KRAFT_LIGHT, smooth(0.55, 1, b) * 0.9);
+      push(out, x, y, col2, delay0 + delaySpan * (t * 0.78 + 0.22 * rnd()));
+    }
+  }
+}
+
+// ---------------------------------------------------------------- the leaves
+
+function leaf(out, rnd, x, y, ang, len, width, delay0, delaySpan, dim) {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  const rows = Math.max(6, Math.round(len / (BEAD * 0.85)));
+  for (let r = 0; r <= rows; r++) {
+    const s = r / rows;
+    const prof = Math.sin(Math.PI * Math.pow(s, 0.62));
+    const hw = width * prof;
+    const nlat = Math.max(0, Math.round(hw / BEAD));
+    for (let li = -nlat; li <= nlat; li++) {
+      const u = nlat === 0 ? 0 : li / nlat;
+      const px = x + ca * len * s - sa * u * hw;
+      const py = y + sa * len * s + ca * u * hw;
+      const au = Math.abs(u);
+      let col = mix(LEAF_DARK, LEAF_MID, 0.35 + 0.65 * smooth(0.0, 0.75, s));
+      col = mix(col, LEAF_LIGHT, Math.pow(au, 1.6) * 0.75);
+      col = mix(col, LEAF_DARK, smooth(0.8, 1.0, s) * 0.45);
+      col = mix(col, LEAF_LIGHT, (1 - au) * 0.18 * smooth(0.15, 0.7, s));
+      const k = (0.9 + 0.2 * rnd()) * dim;
+      push(out, px, py, [col[0] * k, col[1] * k, col[2] * k], delay0 + delaySpan * (0.2 * rnd() + 0.8 * s));
+    }
+  }
+}
+
+// ------------------------------------------------------------- lily petals
+
+function lilyPetal(cells, rnd, cx, cy, ang, R, halfW, delay0, delaySpan, dim) {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  const rows = Math.max(6, Math.round(R / (BEAD * 0.8)));
+  for (let r = 1; r <= rows; r++) {
+    const s = r / rows;
+    const prof = Math.pow(Math.sin(Math.PI * Math.pow(s, 0.72)), 0.55);
+    const hw = halfW * prof;
+    const rad = R * s;
+    const nlat = Math.max(0, Math.round(hw / BEAD));
+    for (let li = -nlat; li <= nlat; li++) {
+      const u = nlat === 0 ? 0 : li / nlat;
+      const au = Math.abs(u);
+      const px = cx + ca * rad - sa * u * hw;
+      const py = cy + sa * rad + ca * u * hw;
+
+      const edge = smooth(0.88, 1.0, au);
+      const tip = smooth(0.68, 1.0, s);
+      const throat = smooth(0.42, 0.02, s);
+
+      let col = mix(PINK_MID, PINK_DEEP, tip * 0.8);
+      col = mix(col, PINK_LIGHT, (1 - tip) * 0.3);
+      col = mix(col, EDGE_CREAM, edge * 0.9);
+      col = mix(col, THROAT_GREEN, throat * 0.55);
+      col = mix(col, THROAT_WHITE, smooth(0.16, 0.0, s) * 0.85);
+      col = mix(col, PINK_DEEP, Math.pow(1 - au, 2) * 0.16 * smooth(0.12, 0.62, s));
+      col = mix(col, PINK_DEEP, smooth(0.94, 1.0, s) * 0.45);
+      const k = (0.965 + 0.07 * rnd()) * dim;
+      col = [col[0] * k, col[1] * k, col[2] * k];
+
+      const gx = Math.round(px / BEAD);
+      const gy = Math.round(py / BEAD);
+      const key = gx * 16384 + gy;
+      const prev = cells.get(key);
+      if (prev) {
+        prev.col = col;
+        prev.n++;
+      } else {
+        cells.set(key, { x: gx * BEAD, y: gy * BEAD, col, s, n: 1, delay: delay0 + delaySpan * (0.22 * rnd() + 0.78 * s) });
+      }
+    }
+  }
+}
+
+function stamens(out, rnd, cx, cy, R, dim, delay0, delaySpan) {
+  const n = 5;
+  for (let i = 0; i < n; i++) {
+    const a = -Math.PI / 2 + (i - (n - 1) / 2) * 0.36 + (rnd() - 0.5) * 0.12;
+    const len = R * (0.55 + 0.16 * rnd());
+    const bend = 0.3 + 0.2 * rnd();
+    const steps = Math.max(4, Math.round(len / (BEAD * 0.55)));
+    let tx = cx;
+    let ty = cy;
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      const aa = a + bend * u * u;
+      tx = cx + Math.cos(aa) * len * u;
+      ty = cy + Math.sin(aa) * len * u;
+      const col = mix(FILAMENT, THROAT_WHITE, u * 0.5);
+      const k = 0.94 * dim;
+      push(out, tx, ty, [col[0] * k, col[1] * k, col[2] * k], delay0 + delaySpan * u, 0.62);
+    }
+    for (let k = 0; k < 4; k++) {
+      const ox = (rnd() - 0.5) * BEAD * 2.2;
+      const oy = (rnd() - 0.5) * BEAD * 2.2;
+      const col = mix(ANTHER, ANTHER_LIGHT, rnd() * 0.6);
+      push(out, tx + ox, ty + oy, [col[0] * dim, col[1] * dim, col[2] * dim], delay0 + delaySpan * (0.86 + 0.14 * rnd()), 1.7);
+    }
+  }
+}
+
+function lily(out, rnd, cx, cy, R, rot, dim, delay0, delaySpan) {
+  const cells = new Map();
+  for (let i = 0; i < 6; i++) {
+    const ang = rot + (i * TAU) / 6 + (rnd() - 0.5) * 0.08;
+    const rr = R * (0.92 + 0.14 * rnd());
+    const petalTint = dim * (0.93 + 0.14 * rnd());
+    lilyPetal(cells, rnd, cx, cy, ang, rr, rr * 0.34, delay0, delaySpan, petalTint);
+  }
+  for (const c of cells.values()) push(out, c.x, c.y, c.col, c.delay);
+  const disc = R * 0.3;
+  const dn = Math.ceil(disc / BEAD);
+  for (let gy = -dn; gy <= dn; gy++) {
+    for (let gx = -dn; gx <= dn; gx++) {
+      const dx = gx * BEAD;
+      const dy = gy * BEAD;
+      const d = Math.hypot(dx, dy) / disc;
+      if (d > 1) continue;
+      const col = mix(THROAT_WHITE, THROAT_GREEN, smooth(0.25, 1, d) * 0.8);
+      const k = (0.97 + 0.06 * rnd()) * dim;
+      push(out, cx + dx, cy + dy, [col[0] * k, col[1] * k, col[2] * k], delay0 + delaySpan * 0.55 * rnd(), 1);
+    }
+  }
+  stamens(out, rnd, cx, cy, R, dim, delay0 + delaySpan * 0.75, delaySpan * 0.45);
+}
+
+// ------------------------------------------------------------ baby's breath
+
+function babysBreath(out, rnd, x, y, size, delay0, delaySpan, dim) {
+  const stems = 4 + Math.round(rnd() * 3);
+  for (let i = 0; i < stems; i++) {
+    const a = -Math.PI / 2 + (rnd() - 0.5) * 1.5;
+    const len = size * (0.4 + 0.35 * rnd());
+    const steps = Math.max(3, Math.round(len / (BEAD * 0.7)));
+    let px = x;
+    let py = y;
+    for (let s = 0; s <= steps; s++) {
+      const u = s / steps;
+      px = x + Math.cos(a) * len * u + Math.sin(u * 4 + i) * size * 0.1 * u;
+      py = y + Math.sin(a) * len * u;
+      const k = 0.9 * dim;
+      push(out, px, py, [BB_STEM[0] * k, BB_STEM[1] * k, BB_STEM[2] * k], delay0 + delaySpan * 0.7 * u, 0.42);
+    }
+    const n = 5 + Math.round(rnd() * 4);
+    for (let k = 0; k < n; k++) {
+      const fx = px + (rnd() - 0.5) * size * 0.45;
+      const fy = py + (rnd() - 0.5) * size * 0.45;
+      const col = mix(BB_WHITE, BB_SHADE, rnd() * 0.3);
+      for (let b = 0; b < 2; b++) {
+        const c = mix(col, BB_WHITE, 0.4);
+        const kk = dim;
+        push(
+          out,
+          fx + (rnd() - 0.5) * BEAD * 1.3,
+          fy + (rnd() - 0.5) * BEAD * 1.3,
+          [c[0] * kk, c[1] * kk, c[2] * kk],
+          delay0 + delaySpan * (0.82 + 0.18 * rnd()),
+          0.85
+        );
+      }
+    }
+  }
+}
+
+// --------------------------------------------------------------------- build
+
+function buildBouquet(seed = 7) {
+  const rnd = mulberry32(seed);
+  const beads = [];
+
+  wrap(beads, rnd, 0.05, 1.3);
+
+  leaf(beads, rnd, CX - 0.2, 0.66, -0.95, 0.26, 0.028, 0.9, 0.6, 1.1);
+  leaf(beads, rnd, CX + 0.21, 0.66, -2.2, 0.26, 0.028, 0.95, 0.6, 1.1);
+  leaf(beads, rnd, CX - 0.13, 0.72, -1.3, 0.22, 0.026, 1.0, 0.6, 1.0);
+  leaf(beads, rnd, CX + 0.14, 0.72, -1.85, 0.22, 0.026, 1.0, 0.6, 1.0);
+
+  lily(beads, rnd, 0.27, 0.36, 0.19, -0.35, 0.88, 1.2, 1.1);
+  lily(beads, rnd, 0.73, 0.38, 0.18, 0.5, 0.88, 1.5, 1.1);
+  lily(beads, rnd, 0.5, 0.29, 0.11, 0.15, 0.76, 1.8, 0.9);
+  lily(beads, rnd, 0.5, 0.52, 0.235, 0.2, 1.02, 2.6, 1.3);
+
+  babysBreath(beads, rnd, 0.5, 0.22, 0.12, 3.5, 1.0, 1);
+  babysBreath(beads, rnd, 0.22, 0.26, 0.11, 3.7, 1.0, 0.95);
+  babysBreath(beads, rnd, 0.79, 0.27, 0.11, 3.8, 1.0, 0.95);
+  babysBreath(beads, rnd, 0.13, 0.4, 0.1, 4.0, 1.0, 0.92);
+  babysBreath(beads, rnd, 0.88, 0.41, 0.1, 4.1, 1.0, 0.92);
+  babysBreath(beads, rnd, 0.34, 0.21, 0.09, 4.2, 0.9, 0.9);
+  babysBreath(beads, rnd, 0.66, 0.21, 0.09, 4.3, 0.9, 0.9);
+
+  beads.sort((a, b) => a.delay - b.delay);
+
+  return { beads, petals: makePetals(mulberry32(seed + 31), 18) };
+}
+
+// --------------------------------------------------------------------- petals
+
+function makePetals(rnd, n) {
+  const petals = [];
+  for (let i = 0; i < n; i++) {
+    petals.push({
+      x: 0.12 + rnd() * 0.76,
+      y: 0.08 + rnd() * 0.26,
+      travel: 0.62 + rnd() * 0.36,
+      period: 5.5 + rnd() * 5.5,
+      phase: rnd(),
+      sway: 0.02 + rnd() * 0.04,
+      size: 0.7 + rnd() * 0.9,
+      spin: (rnd() - 0.5) * 1.5,
+      warm: rnd(),
+    });
+  }
+  return petals;
+}
+
+// --------------------------------------------------------------------- render
+
+function view(W, H) {
+  const scale = Math.min(W / ART_W, H / ART_H);
+  return { scale, ox: (W - ART_W * scale) / 2, oy: (H - ART_H * scale) / 2 };
+}
+
+function drawPetals(ctx, model, t, v) {
+  if (t < 1.1) return;
+  for (const p of model.petals) {
+    const age = t - 1.1;
+    const progress = (age / p.period + p.phase) % 1;
+    const alpha = smooth(0, 0.1, progress) * (1 - smooth(0.7, 1, progress));
+    if (alpha <= 0.01) continue;
+    const x = p.x + p.sway * Math.sin(progress * 7.5 + p.phase * 12);
+    const y = p.y + p.travel * progress;
+    const rot = p.spin * progress * 4 + p.phase * 6;
+    const rx = 0.007 * p.size * v.scale;
+    const ry = 0.0125 * p.size * v.scale;
+    ctx.save();
+    ctx.translate(v.ox + x * v.scale, v.oy + y * v.scale);
+    ctx.rotate(rot);
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = css(mix(PINK_DEEP, PINK_MID, 0.4 + 0.3 * p.warm));
+    ctx.beginPath();
+    ctx.ellipse(0, 0, rx, ry, 0, 0, TAU);
+    ctx.fill();
+    ctx.globalAlpha = alpha * 0.75;
+    ctx.fillStyle = css(mix(PINK_MID, PINK_LIGHT, 0.5 + 0.4 * p.warm));
+    ctx.beginPath();
+    ctx.ellipse(0, -ry * 0.12, rx * 0.48, ry * 0.62, 0, 0, TAU);
+    ctx.fill();
+    ctx.restore();
+  }
+  ctx.globalAlpha = 1;
+}
+
+function cutoff(beads, t) {
+  let lo = 0;
+  let hi = beads.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (beads[mid].delay <= t) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
+function drawFrame(ctx, W, H, model, t, dpr = 1) {
+  const v = view(W, H);
+  const r = BEAD * v.scale * 0.63;
+
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.fillStyle = '#05050a';
+  ctx.fillRect(0, 0, W, H);
+
+  const glow = ctx.createRadialGradient(W * 0.5, H * 0.42, 0, W * 0.5, H * 0.42, Math.max(W, H) * 0.6);
+  glow.addColorStop(0, 'rgba(80,26,44,0.34)');
+  glow.addColorStop(0.55, 'rgba(32,12,22,0.16)');
+  glow.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(0, 0, W, H);
+
+  const beads = model.beads;
+  const n = cutoff(beads, t);
+  const d = 1 / dpr;
+  for (let i = 0; i < n; i++) {
+    const b = beads[i];
+    const bx = v.ox + b.x * v.scale;
+    const by = v.oy + b.y * v.scale;
+    const rr0 = r * b.sz;
+    const p = (t - b.delay) / 0.26;
+    if (p >= 1) {
+      const x0 = Math.round((bx - rr0) * dpr) * d;
+      const y0 = Math.round((by - rr0) * dpr) * d;
+      const w = Math.max(1, Math.round(rr0 * 2 * dpr)) * d;
+      ctx.fillStyle = b.c;
+      ctx.fillRect(x0, y0, w, w);
+    } else {
+      const e = 1 - Math.pow(1 - p, 3);
+      const rr = rr0 * (0.35 + 0.65 * e);
+      ctx.globalAlpha = e;
+      ctx.fillStyle = p < 0.4 ? b.hot : b.c;
+      ctx.fillRect(bx - rr, by - rr, rr * 2, rr * 2);
+      if (p < 0.28) {
+        ctx.globalAlpha = (0.28 - p) * 1.4;
+        ctx.fillStyle = 'rgba(255,238,246,0.85)';
+        const gr = rr * 2;
+        ctx.fillRect(bx - gr, by - gr, gr * 2, gr * 2);
+      }
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  drawPetals(ctx, model, t, v);
+}
+
+// After the bouquet has grown: blit the finished art, then keep the petals falling.
+function drawSettled(ctx, W, H, model, settled, t, dpr = 1) {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, W * dpr, H * dpr);
+  ctx.drawImage(settled, 0, 0);
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  drawPetals(ctx, model, t, view(W, H));
+}
+
+// The settled bouquet, bloomed once, so later frames are a single blit.
+function renderSettled(model, W, H, dpr = 1) {
+  const art = document.createElement('canvas');
+  art.width = Math.max(1, Math.round(W * dpr));
+  art.height = Math.max(1, Math.round(H * dpr));
+  const actx = art.getContext('2d');
+  drawFrame(actx, W, H, model, GROW_END + 1, dpr);
+
+  const out = document.createElement('canvas');
+  out.width = art.width;
+  out.height = art.height;
+  const octx = out.getContext('2d');
+  octx.drawImage(art, 0, 0);
+  try {
+    octx.globalCompositeOperation = 'lighter';
+    octx.globalAlpha = 0.14;
+    octx.filter = `blur(${Math.max(2, Math.round(W * 0.011))}px)`;
+    octx.drawImage(art, 0, 0);
+  } catch (err) {
+    /* blur unsupported: keep the crisp art */
+  }
+  octx.filter = 'none';
+  octx.globalAlpha = 1;
+  octx.globalCompositeOperation = 'source-over';
+  return out;
+}
+(function () {
+    var MODEL = buildBouquet(7);
+    var canvas = document.getElementById('art');
+    var ctx = canvas.getContext('2d');
+    var cta = document.getElementById('cta');
+    var btn = document.getElementById('start');
+    var note = document.getElementById('note');
+    var w = 0, h = 0, dpr = 1, raf = 0, t0 = 0, running = false, settled = null, noted = false;
+
+    function paint(t) {
+        if (!noted && t >= GROW_END - 0.2) { noted = true; note.className = 'bq-note is-in'; }
+        if (t < GROW_END) { drawFrame(ctx, w, h, MODEL, t, dpr); return; }
+        if (!settled) settled = renderSettled(MODEL, w, h, dpr);
+        drawSettled(ctx, w, h, MODEL, settled, t, dpr);
+    }
+    function tick(now) {
+        if (!t0) t0 = now;
+        paint((now - t0) / 1000);
+        raf = requestAnimationFrame(tick);
+    }
+    function resize() {
+        var rect = canvas.getBoundingClientRect();
+        var nw = Math.max(1, Math.round(rect.width));
+        var nh = Math.max(1, Math.round(rect.height));
+        var nd = Math.min(2.5, Math.max(1, window.devicePixelRatio || 1));
+        if (nw === w && nh === h && nd === dpr && canvas.width > 1) return;
+        w = nw; h = nh; dpr = nd;
+        canvas.width = Math.round(w * dpr);
+        canvas.height = Math.round(h * dpr);
+        settled = null;
+        paint(running && t0 ? (performance.now() - t0) / 1000 : 0);
+    }
+    resize();
+    if (window.ResizeObserver) { new ResizeObserver(resize).observe(canvas); }
+    else { window.addEventListener('resize', resize); }
+
+    btn.addEventListener('click', function () {
+        if (running) return;
+        running = true;
+        cta.className = 'bq-cta is-gone';
+        btn.setAttribute('aria-hidden', 'true');
+        btn.tabIndex = -1;
+        t0 = 0;
+        raf = requestAnimationFrame(tick);
+    });
+})();
+</script>
+</body>
+</html>
