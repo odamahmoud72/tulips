@@ -199,6 +199,8 @@ body {
     position: absolute;
     left: 0; right: 0;
     bottom: 19%;
+    padding: 16px 20px 18px;
+    background: radial-gradient(120% 90% at 50% 50%, rgba(5, 5, 10, 0.88) 0%, rgba(5, 5, 10, 0.72) 55%, rgba(5, 5, 10, 0) 100%);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -1771,7 +1773,9 @@ function layout() {
     }
     // the bouquet is centred in the part of the page the code panel leaves free
     var panelEl2 = document.getElementById('panel');
-    var free = H - (panelEl2 ? panelEl2.offsetHeight + 39 : 0) / PIX;
+    var panelPx = panelEl2 ? panelEl2.offsetHeight + 39 : 0;
+    if (dedEl) dedEl.style.bottom = (panelPx + 16) + 'px';
+    var free = H - panelPx / PIX;
     if (free < H * 0.45) free = H;
     K = Math.min(W / DW, free / DH) * 0.97;
     OX = (W - DW * K) / 2;
