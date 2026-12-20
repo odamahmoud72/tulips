@@ -286,6 +286,8 @@ function rgb(c, a) {
 // ------------------------------------------------------------------ palette
 var PLUM = hex('#3c2547'), PLUM_D = hex('#2a1832'), PLUM_L = hex('#523260');
 var RIM = hex('#f1dbe4'), RIM_D = hex('#c7a8b8');
+var KRAFT = hex('#a06c37'), KRAFT_D = hex('#6f4620'), KRAFT_L = hex('#c79a5f'), KRAFT_X = hex('#40260f');
+var CREAM = hex('#ffe9d4'), THROAT = hex('#d6e6b0'), STAMEN = hex('#f6dca8'), ANTHER = hex('#ff8a2b');
 var PINK = hex('#ff3f86'), PINK_D = hex('#d12363'), PINK_L = hex('#ff7aa8');
 var STEM = hex('#3d9c58'), STEM_D = hex('#2b7a43'), STEM_L = hex('#54b86e');
 var BLADE = hex('#2f9a4c'), BLADE_L = hex('#48b864'), BLADE_D = hex('#22773a');
@@ -416,10 +418,11 @@ function buildTile() {
 }
 
 // ------------------------------------------------------------------ bouquet
-var RIM_Y = 87.0, TIP_Y = 121.0, HALF = 34.0;
-var N = 15;
+var RIM_Y = 90.0, TIP_Y = 127.0, HALF = 21.0;
+var N = 13;
 var FLOWERS = [];
 var BLADES = [];
+var BABY = [];
 
 function buildScene() {
     var rnd = mulberry32(4147);
@@ -432,14 +435,14 @@ function buildScene() {
         var ux = u * 2 - 1;
         var jx = (rnd() - 0.5) * 3.4;
         var jy = (rnd() - 0.5) * 6.5;
-        var hy = 34 + 16 * Math.pow(Math.abs(ux), 1.25) + jy;
-        var hx = 50 + ux * 37 + jx;
+        var hy = 26 + 13 * Math.pow(Math.abs(ux), 1.3) + jy;
+        var hx = 50 + ux * 33 + jx;
         FLOWERS.push({
             bx: 50 + ux * 6.4 + (rnd() - 0.5) * 2.4,
             by: 91 + rnd() * 2.2,
             hx: hx,
             hy: hy,
-            r: 5.3 + rnd() * 0.9,
+            r: 8.2 + rnd() * 1.2,
             ink: hex(PINKS[i % PINKS.length]),
             tilt: ux * 0.16 + (rnd() - 0.5) * 0.12,
             bend: (rnd() - 0.5) * 0.5 + ux * 0.32,
@@ -448,24 +451,37 @@ function buildScene() {
         });
     }
     BLADES.length = 0;
-    var nb = 17;
+    var nb = 9;
     for (i = 0; i < nb; i++) {
         var b = (i / (nb - 1)) * 2 - 1;
         BLADES.push({
             x: 50 + b * 3.4 + (rnd() - 0.5) * 2,
             y: 94 + rnd() * 1.4,
-            ang: b * 1.0 + (rnd() - 0.5) * 0.14,
-            len: 18 + rnd() * 13 - Math.abs(b) * 1.0,
-            wid: 2.5 + rnd() * 1.1,
+            ang: b * 1.15 + (rnd() - 0.5) * 0.16,
+            len: 14 + rnd() * 9 - Math.abs(b) * 1.6,
+            wid: 1.7 + rnd() * 0.8,
             ink: b < 0 ? BLADE : (rnd() > 0.5 ? BLADE_L : BLADE_D),
             d: rnd() * 0.25
+        });
+    }
+    BABY.length = 0;
+    for (i = 0; i < 64; i++) {
+        var bxp = 20 + rnd() * 60;
+        var byp = 20 + rnd() * 30;
+        BABY.push({
+            x: bxp,
+            y: byp,
+            s: 0.5 + rnd() * 0.7,
+            a: 0.6 + rnd() * 0.4,
+            d: rnd() * 0.55,
+            front: rnd() < 0.42
         });
     }
 }
 
 function rimY(x) {
     var u = (x - (50 - HALF)) / (HALF * 2);
-    return RIM_Y - 2.2 * Math.cos(u * Math.PI * 3.1);
+    return RIM_Y + 1.7 * (1 - Math.abs(u * 2 - 1));
 }
 function wrapHalf(y) {
     var t = clamp((y - RIM_Y) / (TIP_Y - RIM_Y), 0, 1);
@@ -481,43 +497,65 @@ function drawWrap(c, p, wilt) {
     c.scale(sc, sc);
     c.translate(-50, -TIP_Y);
 
-    var plum = mixc(PLUM, MAUVE_D, wilt * 0.3);
-    var plumD = mixc(PLUM_D, MAUVE_D, wilt * 0.28);
-    var plumL = mixc(PLUM_L, MAUVE, wilt * 0.28);
+    var kraft = mixc(KRAFT, MAUVE_D, wilt * 0.35);
+    var kraftD = mixc(KRAFT_D, MAUVE_D, wilt * 0.3);
+    var kraftL = mixc(KRAFT_L, MAUVE, wilt * 0.28);
 
-    // body
     c.beginPath();
     c.moveTo(50 - HALF, rimY(50 - HALF));
     for (var x = 50 - HALF; x <= 50 + HALF; x += 1) c.lineTo(x, rimY(x));
-    c.quadraticCurveTo(50 + HALF * 0.74, RIM_Y + 19, 50, TIP_Y);
-    c.quadraticCurveTo(50 - HALF * 0.74, RIM_Y + 19, 50 - HALF, rimY(50 - HALF));
+    c.quadraticCurveTo(50 + HALF * 0.88, RIM_Y + 22, 50, TIP_Y);
+    c.quadraticCurveTo(50 - HALF * 0.88, RIM_Y + 22, 50 - HALF, rimY(50 - HALF));
     c.closePath();
-    c.fillStyle = rgb(plum);
+    c.fillStyle = rgb(kraft);
     c.fill();
 
-    // facets
     c.save();
     c.clip();
-    var facets = [[50 - HALF, 50 - 17, plumD], [50 - 17, 50 - 4, plumL], [50 + 4, 50 + 18, plumD], [50 + 18, 50 + HALF, plumL]];
-    for (var i = 0; i < facets.length; i++) {
-        var f = facets[i];
+    var creases = [-0.62, -0.2, 0.24, 0.66];
+    for (var i = 0; i < creases.length; i++) {
+        var cx = 50 + creases[i] * HALF;
         c.beginPath();
-        c.moveTo(f[0], rimY(clamp(f[0], 50 - HALF, 50 + HALF)));
-        c.lineTo(f[1], rimY(clamp(f[1], 50 - HALF, 50 + HALF)));
-        c.lineTo(50, TIP_Y);
-        c.closePath();
-        c.fillStyle = rgb(f[2], 0.5);
-        c.fill();
+        c.moveTo(cx, rimY(cx));
+        c.lineTo(50 + creases[i] * HALF * 0.08, TIP_Y);
+        c.lineWidth = 1.5;
+        c.strokeStyle = rgb(kraftD, 0.3);
+        c.stroke();
+        c.beginPath();
+        c.moveTo(cx + 1.0, rimY(cx));
+        c.lineTo(50 + creases[i] * HALF * 0.08 + 0.6, TIP_Y);
+        c.lineWidth = 1.0;
+        c.strokeStyle = rgb(kraftL, 0.32);
+        c.stroke();
     }
+    var side = c.createLinearGradient(50 - HALF, 0, 50 + HALF, 0);
+    side.addColorStop(0, rgb(kraftD, 0.6));
+    side.addColorStop(0.24, rgb(kraftD, 0.06));
+    side.addColorStop(0.52, rgb(kraftL, 0.16));
+    side.addColorStop(0.78, rgb(kraftD, 0.12));
+    side.addColorStop(1, rgb(kraftD, 0.62));
+    c.fillStyle = side;
+    c.fillRect(50 - HALF - 1, RIM_Y - 3, HALF * 2 + 2, TIP_Y - RIM_Y + 4);
+    var top = c.createLinearGradient(0, RIM_Y - 1, 0, RIM_Y + 7);
+    top.addColorStop(0, rgb(KRAFT_X, 0.5));
+    top.addColorStop(1, rgb(KRAFT_X, 0));
+    c.fillStyle = top;
+    c.fillRect(50 - HALF - 1, RIM_Y - 2, HALF * 2 + 2, 9);
     c.restore();
 
-    // cream rim
     c.beginPath();
     c.moveTo(50 - HALF, rimY(50 - HALF));
     for (var x2 = 50 - HALF; x2 <= 50 + HALF; x2 += 0.5) c.lineTo(x2, rimY(x2));
-    c.lineWidth = 1.35;
+    c.lineWidth = 0.9;
     c.lineCap = 'round';
-    c.strokeStyle = rgb(mixc(mixc(RIM, [120, 90, 105], 0.18), MAUVE_L, wilt * 0.5));
+    c.strokeStyle = rgb(mixc(kraftL, [255, 250, 240], 0.1));
+    c.stroke();
+    c.beginPath();
+    c.moveTo(50 - HALF, rimY(50 - HALF));
+    c.quadraticCurveTo(50 - HALF * 0.88, RIM_Y + 22, 50, TIP_Y);
+    c.quadraticCurveTo(50 + HALF * 0.88, RIM_Y + 22, 50 + HALF, rimY(50 + HALF));
+    c.lineWidth = 0.5;
+    c.strokeStyle = rgb(kraftD, 0.8);
     c.stroke();
     c.restore();
 }
@@ -623,13 +661,36 @@ function cupPath(c, r) {
     c.closePath();
 }
 
-function drawTulip(c, f, bloom, wilt, sway) {
+function lilyPetal(c, len, w, ink, inkD, inkL) {
+    c.beginPath();
+    c.moveTo(0, 0);
+    c.bezierCurveTo(-w * 1.05, -len * 0.26, -w * 0.82, -len * 0.74, -w * 0.2, -len * 0.97);
+    c.quadraticCurveTo(0, -len * 1.06, w * 0.2, -len * 0.97);
+    c.bezierCurveTo(w * 0.82, -len * 0.74, w * 1.05, -len * 0.26, 0, 0);
+    c.closePath();
+    var g = c.createLinearGradient(0, 0, 0, -len);
+    g.addColorStop(0, rgb(inkD));
+    g.addColorStop(0.5, rgb(ink));
+    g.addColorStop(1, rgb(inkL));
+    c.fillStyle = g;
+    c.fill();
+    c.lineWidth = 0.3;
+    c.strokeStyle = rgb(inkD, 0.5);
+    c.stroke();
+    c.beginPath();
+    c.moveTo(0, -len * 0.1);
+    c.lineTo(0, -len * 0.8);
+    c.lineWidth = 0.26;
+    c.strokeStyle = rgb(inkL, 0.65);
+    c.stroke();
+}
+
+function drawLily(c, f, bloom, wilt, sway) {
     if (bloom <= 0.01) return;
     var ink = mixc(f.ink, MAUVE, wilt * 0.9);
-    var dk = mixc(ink, [30, 12, 28], 0.5);
-    var md = mixc(ink, [10, 6, 12], 0.18);
-    var lt = mixc(ink, [255, 240, 248], 0.34);
-    var sc = lerp(0.25, 1, bloom);
+    var inkD = mixc(ink, [92, 26, 56], 0.45);
+    var inkL = mixc(ink, [255, 244, 250], 0.48);
+    var sc = lerp(0.2, 1, bloom);
     var droop = wilt * (0.55 + f.seed * 0.28);
     var tilt = f.tilt + droop * (f.tilt >= 0 ? 1 : -1) + sway;
 
@@ -638,54 +699,48 @@ function drawTulip(c, f, bloom, wilt, sway) {
     c.rotate(tilt);
     c.scale(sc, sc);
 
-    var r = f.r;
-    // back petals, a touch darker and wider
-    c.save();
-    c.scale(1.08, 1.04);
-    cupPath(c, r);
-    c.fillStyle = rgb(dk);
-    c.fill();
-    c.restore();
+    var r = f.r, i, a;
+    for (i = 0; i < 3; i++) {
+        a = i * 2.0944 + 1.0472;
+        c.save();
+        c.rotate(a);
+        lilyPetal(c, r * 1.2, r * 0.42, mixc(ink, inkD, 0.4), inkD, mixc(ink, inkL, 0.35));
+        c.restore();
+    }
+    for (i = 0; i < 3; i++) {
+        a = i * 2.0944;
+        c.save();
+        c.rotate(a);
+        lilyPetal(c, r * 1.14, r * 0.45, ink, inkD, inkL);
+        c.restore();
+    }
 
-    // front cup
-    cupPath(c, r);
-    var g = c.createLinearGradient(-r, -r, r, r);
-    g.addColorStop(0, rgb(lt));
-    g.addColorStop(0.45, rgb(ink));
-    g.addColorStop(1, rgb(md));
-    c.fillStyle = g;
+    c.beginPath();
+    c.ellipse(0, 0, r * 0.19, r * 0.17, 0, 0, 6.3);
+    c.fillStyle = rgb(mixc(mixc(CREAM, ink, 0.35), MAUVE_L, wilt * 0.5));
+    c.fill();
+    c.beginPath();
+    c.ellipse(0, r * 0.03, r * 0.1, r * 0.09, 0, 0, 6.3);
+    c.fillStyle = rgb(mixc(THROAT, MAUVE_L, wilt * 0.5), 0.85);
     c.fill();
 
-    // petal seams
-    c.save();
-    cupPath(c, r);
-    c.clip();
-    c.lineWidth = 0.5;
-    c.strokeStyle = rgb(dk, 0.75);
-    c.beginPath();
-    c.moveTo(0, r * 0.95);
-    c.quadraticCurveTo(-r * 0.34, -r * 0.2, -r * 0.3, -r * 0.72);
-    c.moveTo(0, r * 0.95);
-    c.quadraticCurveTo(r * 0.34, -r * 0.2, r * 0.3, -r * 0.72);
-    c.stroke();
-    // inner shadow near the rim
-    c.beginPath();
-    c.ellipse(0, -r * 0.62, r * 0.62, r * 0.2, 0, 0, 6.3);
-    c.fillStyle = rgb(dk, 0.3);
-    c.fill();
-    // sheen
-    c.beginPath();
-    c.moveTo(-r * 0.5, r * 0.2);
-    c.quadraticCurveTo(-r * 0.62, -r * 0.45, -r * 0.34, -r * 0.82);
-    c.lineWidth = 0.55;
-    c.strokeStyle = rgb(mixc(lt, [255, 255, 255], 0.5), 0.5);
-    c.stroke();
-    c.restore();
-
-    cupPath(c, r);
-    c.lineWidth = 0.45;
-    c.strokeStyle = rgb(mixc(dk, [10, 6, 12], 0.4), 0.55);
-    c.stroke();
+    var stC = mixc(STAMEN, MAUVE_L, wilt * 0.45);
+    var anC = mixc(ANTHER, MAUVE, wilt * 0.8);
+    for (i = 0; i < 5; i++) {
+        var ang = -1.5708 + (i - 2) * 0.2;
+        var len = r * (0.52 + (i % 2) * 0.12);
+        var ex = Math.cos(ang) * len, ey = Math.sin(ang) * len;
+        c.beginPath();
+        c.moveTo(0, 0);
+        c.quadraticCurveTo(ex * 0.4, ey * 0.8, ex, ey);
+        c.lineWidth = 0.3;
+        c.strokeStyle = rgb(stC, 0.9);
+        c.stroke();
+        c.beginPath();
+        c.arc(ex, ey, Math.max(0.3, r * 0.075), 0, 6.3);
+        c.fillStyle = rgb(anC);
+        c.fill();
+    }
     c.restore();
 }
 
@@ -750,6 +805,39 @@ function drawBlade(c, b, p, wilt) {
     c.restore();
 }
 
+// ---------------------------------------------------------- baby's breath
+function drawBaby(c, p, wilt, front) {
+    if (p <= 0.001) return;
+    var col = mixc([255, 250, 245], MAUVE_L, wilt * 0.5);
+    for (var i = 0; i < BABY.length; i++) {
+        var b = BABY[i];
+        if (!!b.front !== !!front) continue;
+        var pp = clamp((p - b.d) / 0.45, 0, 1);
+        if (pp <= 0.01) continue;
+        c.globalAlpha = pp * b.a * 0.55;
+        c.beginPath();
+        c.moveTo(b.x + b.s * 0.3, b.y + b.s * 3.2);
+        c.lineTo(b.x, b.y);
+        c.lineWidth = 0.22;
+        c.strokeStyle = rgb(mixc([210, 232, 200], MAUVE_L, wilt * 0.5), 0.8);
+        c.stroke();
+        c.globalAlpha = pp * b.a;
+        c.beginPath();
+        c.arc(b.x, b.y, b.s, 0, 6.3);
+        c.fillStyle = rgb(col, 0.95);
+        c.fill();
+        if (b.s > 0.85) {
+            c.beginPath();
+            c.arc(b.x + b.s * 0.75, b.y - b.s * 0.6, b.s * 0.55, 0, 6.3);
+            c.fill();
+            c.beginPath();
+            c.arc(b.x - b.s * 0.7, b.y - b.s * 0.35, b.s * 0.45, 0, 6.3);
+            c.fill();
+        }
+    }
+    c.globalAlpha = 1;
+}
+
 // ------------------------------------------------------------- falling petals
 var PETALS = [];
 var petalsOn = 0;
@@ -793,9 +881,9 @@ function drawPetals(c, dt, wilt) {
 
 // ---------------------------------------------------------------- the state
 var S = {
-    wrap: 0, tie: 0, leaves: 0, bloom: 0, wilt: 0, fall: 0,
+    wrap: 0, baby: 0, leaves: 0, bloom: 0, wilt: 0, fall: 0,
     stems: new Array(N).fill(0),
-    blades: new Array(17).fill(0)
+    blades: new Array(9).fill(0)
 };
 
 var bgPat = null;
@@ -854,12 +942,13 @@ function render(dt) {
     var ends = [];
     for (i = 0; i < FLOWERS.length; i++) ends.push(drawStem(ctx, FLOWERS[i], S.stems[i], S.wilt, sway));
     for (i = 0; i < BLADES.length; i++) drawBlade(ctx, BLADES[i], S.blades[i], S.wilt);
+    drawBaby(ctx, S.baby, S.wilt, false);
     for (i = 0; i < FLOWERS.length; i++) {
         var f = FLOWERS[i], e = ends[i] || [f.hx, f.hy];
-        drawTulip(ctx, { hx: e[0], hy: e[1], r: f.r, ink: f.ink, tilt: f.tilt, seed: f.seed, ph: f.ph }, S.bloomArr[i], S.wilt, sway * 2);
+        drawLily(ctx, { hx: e[0], hy: e[1], r: f.r, ink: f.ink, tilt: f.tilt, seed: f.seed, ph: f.ph }, S.bloomArr[i], S.wilt, sway * 2);
     }
+    drawBaby(ctx, S.baby, S.wilt, true);
     drawWrap(ctx, S.wrap, S.wilt);
-    drawRibbon(ctx, S.tie, S.wilt);
     drawPetals(ctx, dt, S.wilt);
 }
 
@@ -912,11 +1001,10 @@ var LINES = [
     L('const bouquet = new Bouquet();'),
     L(''),
     L('// wrap it up'),
-    L('bouquet.wrap("plum");', function () { tween(S, 'wrap', 1, 0.95); }),
-    L('bouquet.tie("pink ribbon");', function () { tween(S, 'tie', 1, 0.9); }),
+    L('bouquet.wrap("kraft");', function () { tween(S, 'wrap', 1, 0.95); }),
     L(''),
     L('// plant the stems'),
-    L('for (let i = 0; i < 15; i++) {'),
+    L('for (let i = 0; i < 13; i++) {'),
     L('  bouquet.stem(i, { bend: 0.12 });', function () {
         for (var i = 0; i < FLOWERS.length; i++) tween(S.stems, i, 1, 0.42, i * 0.1);
     }),
@@ -927,13 +1015,15 @@ var LINES = [
         for (var i = 0; i < BLADES.length; i++) tween(S.blades, i, 1, 0.55, i * 0.055);
     }),
     L(''),
-    L('// now the tulips'),
-    L('for (const t of bouquet.tulips) {'),
-    L('  t.color = "pink";', function () {
+    L('// now the lilies'),
+    L('for (const l of bouquet.lilies) {'),
+    L('  l.color = "pink";', function () {
         for (var i = 0; i < FLOWERS.length; i++) tween(S.bloomArr, i, 1, 0.5, i * 0.12);
     }),
-    L('  t.bloom();'),
+    L('  l.bloom();'),
     L('}'),
+    L(''),
+    L('bouquet.babys_breath();', function () { tween(S, 'baby', 1, 0.85); }),
     L(''),
     L('bouquet.petals.fall();', function () { petalsOn = true; }),
     L('')
@@ -1028,7 +1118,7 @@ function startSequence() {
 
 function resetAll() {
     var i;
-    S.wrap = 0; S.tie = 0; S.leaves = 0; S.bloom = 0; S.wilt = 0;
+    S.wrap = 0; S.baby = 0; S.leaves = 0; S.bloom = 0; S.wilt = 0;
     for (i = 0; i < S.stems.length; i++) S.stems[i] = 0;
     for (i = 0; i < S.blades.length; i++) S.blades[i] = 0;
     for (i = 0; i < S.bloomArr.length; i++) S.bloomArr[i] = 0;
@@ -1057,7 +1147,7 @@ function jumpToEnd() {
         tx.innerHTML = htmlUpTo(LINES[i].toks, 1e9);
     }
     codeEl.scrollTop = codeEl.scrollHeight;
-    S.wrap = 1; S.tie = 1; S.leaves = 1;
+    S.wrap = 1; S.baby = 1; S.leaves = 1;
     for (i = 0; i < S.stems.length; i++) S.stems[i] = 1;
     for (i = 0; i < S.blades.length; i++) S.blades[i] = 1;
     for (i = 0; i < S.bloomArr.length; i++) S.bloomArr[i] = 1;
