@@ -160,7 +160,11 @@ body {
 const ART_W = 1;
 const ART_H = 1.12;
 const BEAD = 0.0078;
-const GROW_END = 5.4;
+const GROW_BASE = 5.4; // the original draw, in "design" seconds
+const TIME_SCALE = 4.05; // stretch it out: the bouquet takes about 22 seconds
+const GROW_END = GROW_BASE * TIME_SCALE;
+const BEAD_POP = 0.52; // seconds for one bead to bloom once its turn comes
+const PETAL_START = 9;
 
 const TAU = Math.PI * 2;
 
@@ -415,6 +419,328 @@ function babysBreath(out, rnd, x, y, size, delay0, delaySpan, dim) {
   }
 }
 
+// ------------------------------------------------------- hand-drawn leaves
+// A notebook page of leaves, each one its own colour and its own pattern,
+// sitting behind the bouquet. They are drawn from the stem out, in their own
+// time, so the page fills in while the bouquet is still growing.
+
+const BACK_LEAF_COLOURS = [
+  { base: [230, 150, 80], tint: [255, 214, 166] }, // orange
+  { base: [140, 178, 228], tint: [212, 232, 255] }, // blue
+  { base: [238, 158, 186], tint: [255, 214, 230] }, // pink
+  { base: [162, 200, 120], tint: [222, 244, 182] }, // green
+  { base: [188, 164, 230], tint: [236, 222, 255] }, // purple
+  { base: [118, 202, 192], tint: [196, 242, 236] }, // teal
+  { base: [238, 204, 112], tint: [255, 240, 182] }, // yellow
+  { base: [222, 168, 152], tint: [255, 216, 202] }, // clay
+];
+
+const BACK_LEAF_PATTERNS = [
+  'stripes',
+  'waves',
+  'chevron',
+  'lattice',
+  'dots',
+  'scales',
+  'swirl',
+  'blobs',
+  'hearts',
+  'ribs',
+  'plain',
+];
+
+function makeBackLeaves(rnd) {
+  const out = [];
+  const cols = 6;
+  const rows = 8;
+  const cellW = 1 / cols;
+  const cellH = ART_H / rows;
+
+  // deal colours and patterns from shuffled decks, so the page never clumps
+  const deckC = [];
+  while (deckC.length < cols * rows) {
+    const bag = BACK_LEAF_COLOURS.slice();
+    for (let i = bag.length - 1; i > 0; i--) {
+      const k = Math.floor(rnd() * (i + 1));
+      const t = bag[i];
+      bag[i] = bag[k];
+      bag[k] = t;
+    }
+    for (let i = 0; i < bag.length; i++) deckC.push(bag[i]);
+  }
+  const deckP = [];
+  while (deckP.length < cols * rows) {
+    const bag = BACK_LEAF_PATTERNS.slice();
+    for (let i = bag.length - 1; i > 0; i--) {
+      const k = Math.floor(rnd() * (i + 1));
+      const t = bag[i];
+      bag[i] = bag[k];
+      bag[k] = t;
+    }
+    for (let i = 0; i < bag.length; i++) deckP.push(bag[i]);
+  }
+
+  let n = 0;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const ci = n++;
+      if (rnd() < 0.12) continue;
+      let x = (c + 0.5) * cellW + (rnd() - 0.5) * cellW * 0.66;
+      let y = (r + 0.5) * cellH + (rnd() - 0.5) * cellH * 0.6;
+      const edgeRow = r === 0 || r === rows - 1;
+      const dx0 = (x - 0.5) / 0.5;
+      const dy0 = (y - ART_H * 0.5) / (ART_H * 0.5);
+      const far = Math.min(1, Math.hypot(dx0, dy0));
+      const base0 = (edgeRow ? 0.07 : 0.082) + Math.pow(rnd(), 1.4) * (edgeRow ? 0.035 : 0.075);
+      const len = base0 * (0.76 + 0.34 * far);
+      const wid = len * (0.24 + rnd() * 0.06);
+      // alternate the lean row by row, like leaves ruled onto a page
+      const lean = (c % 2 ? 1 : -1) * (0.28 + rnd() * 0.42);
+      const ang = -Math.PI / 2 + lean;
+
+      // keep every leaf whole: nothing cut off at the edge of the page
+      const tipX = x + Math.cos(ang) * len;
+      const tipY = y + Math.sin(ang) * len;
+      if (Math.min(x, tipX) - wid < 0.02) x += 0.02 - (Math.min(x, tipX) - wid);
+      if (Math.max(x, tipX) + wid > 0.98) x -= Math.max(x, tipX) + wid - 0.98;
+      if (Math.min(y, tipY) - wid < 0.02) y += 0.02 - (Math.min(y, tipY) - wid);
+      if (Math.max(y, tipY) + wid > ART_H - 0.02) y -= Math.max(y, tipY) + wid - (ART_H - 0.02);
+
+      const dx = (x - 0.5) / 0.5;
+      const dy = (y - ART_H * 0.5) / (ART_H * 0.5);
+      const rad = Math.hypot(dx, dy);
+      const vis = 0.44 + 0.5 * smooth(0.05, 0.9, rad);
+
+      const col = deckC[ci % deckC.length];
+      const pat = deckP[ci % deckP.length];
+      const j = [(rnd() - 0.5) * 2, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2, (rnd() - 0.5) * 2];
+      out.push({
+        x,
+        y,
+        len,
+        wid,
+        ang,
+        j,
+        base: col.base,
+        tint: col.tint,
+        pat,
+        alpha: vis,
+        seed: Math.floor(rnd() * 1e6),
+        a0: 0,
+        ad: 1.0 + rnd() * 0.9,
+      });
+    }
+  }
+  for (let i = out.length - 1; i > 0; i--) {
+    const k = Math.floor(rnd() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[k];
+    out[k] = tmp;
+  }
+  const span = 13.5;
+  for (let i = 0; i < out.length; i++) {
+    out[i].a0 = 0.6 + (span * i) / Math.max(1, out.length - 1) + rnd() * 0.4;
+  }
+  return out;
+}
+
+function leafOutline(ctx, len, wid, j) {
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(len * 0.2, -wid * (1.0 + 0.06 * j[0]), len * 0.66, -wid * (0.98 + 0.06 * j[1]), len, 0);
+  ctx.bezierCurveTo(len * 0.66, wid * (0.98 + 0.06 * j[2]), len * 0.2, wid * (1.0 + 0.06 * j[3]), 0, 0);
+  ctx.closePath();
+}
+
+function leafPattern(ctx, kind, len, wid, rnd, tint) {
+  const ink = `rgba(${tint[0]},${tint[1]},${tint[2]},0.9)`;
+  ctx.strokeStyle = ink;
+  ctx.fillStyle = ink;
+  ctx.lineWidth = len * 0.016;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+
+  if (kind === 'stripes') {
+    for (let i = 0; i < 6; i++) {
+      const x = len * (0.12 + 0.76 * (i / 5));
+      ctx.beginPath();
+      ctx.moveTo(x - len * 0.05, -wid * 1.5);
+      ctx.lineTo(x + len * 0.05, wid * 1.5);
+      ctx.stroke();
+    }
+  } else if (kind === 'waves') {
+    for (let r = 0; r < 3; r++) {
+      const y0 = -wid * 0.6 + (wid * 1.2 * r) / 2;
+      ctx.beginPath();
+      for (let s = 0; s <= 48; s++) {
+        const u = s / 48;
+        const x = len * (0.05 + 0.9 * u);
+        const y = y0 + Math.sin(u * Math.PI * 5 + r * 1.3) * wid * 0.22;
+        if (s) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (kind === 'chevron') {
+    for (let i = 0; i < 5; i++) {
+      const x = len * (0.16 + 0.68 * (i / 4));
+      ctx.beginPath();
+      ctx.moveTo(x, -wid * 1.4);
+      ctx.lineTo(x + len * 0.055, 0);
+      ctx.lineTo(x, wid * 1.4);
+      ctx.stroke();
+    }
+  } else if (kind === 'lattice') {
+    for (let i = -7; i <= 11; i++) {
+      const x = len * (i / 11);
+      ctx.beginPath();
+      ctx.moveTo(x, -wid * 1.5);
+      ctx.lineTo(x + len * 0.55, wid * 1.5);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, wid * 1.5);
+      ctx.lineTo(x + len * 0.55, -wid * 1.5);
+      ctx.stroke();
+    }
+  } else if (kind === 'dots') {
+    for (let r = 0; r < 3; r++) {
+      const y = -wid * 0.55 + (wid * 1.1 * r) / 2;
+      for (let i = 0; i < 6; i++) {
+        const x = len * (0.16 + 0.68 * (i / 5)) + (r % 2 ? len * 0.035 : 0);
+        ctx.beginPath();
+        ctx.arc(x, y, len * 0.016 * (0.7 + rnd() * 0.7), 0, TAU);
+        ctx.fill();
+      }
+    }
+  } else if (kind === 'scales') {
+    const step = len * 0.15;
+    let row = 0;
+    for (let y = -wid * 1.1; y <= wid * 1.1; y += step * 0.62) {
+      for (let x = (row % 2 ? step * 0.5 : 0) - step; x < len; x += step) {
+        ctx.beginPath();
+        ctx.arc(x + step * 0.5, y, step * 0.52, 0, Math.PI);
+        ctx.stroke();
+      }
+      row++;
+    }
+  } else if (kind === 'swirl') {
+    for (let i = 0; i < 3; i++) {
+      const cx = len * (0.3 + 0.2 * i);
+      const cy = -wid * 0.3 + (i % 2) * wid * 0.62;
+      ctx.beginPath();
+      for (let s = 0; s <= 30; s++) {
+        const a = (s / 30) * Math.PI * 2.6;
+        const rr = len * 0.055 * (s / 30);
+        const x = cx + Math.cos(a) * rr;
+        const y = cy + Math.sin(a) * rr;
+        if (s) ctx.lineTo(x, y);
+        else ctx.moveTo(x, y);
+      }
+      ctx.stroke();
+    }
+  } else if (kind === 'blobs') {
+    for (let i = 0; i < 7; i++) {
+      const x = len * (0.14 + rnd() * 0.72);
+      const y = -wid * 0.85 + rnd() * wid * 1.7;
+      ctx.beginPath();
+      ctx.arc(x, y, len * (0.018 + rnd() * 0.042), 0, TAU);
+      ctx.stroke();
+    }
+  } else if (kind === 'hearts') {
+    const cx = len * 0.52;
+    const cy = 0;
+    const s = len * 0.11;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + s * 0.75);
+    ctx.bezierCurveTo(cx - s * 1.3, cy - s * 0.2, cx - s * 0.55, cy - s * 1.15, cx, cy - s * 0.42);
+    ctx.bezierCurveTo(cx + s * 0.55, cy - s * 1.15, cx + s * 1.3, cy - s * 0.2, cx, cy + s * 0.75);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(len * 0.2, -wid * 0.75);
+    ctx.lineTo(len * 0.85, -wid * 0.75);
+    ctx.stroke();
+  } else if (kind === 'ribs') {
+    for (let i = 1; i <= 5; i++) {
+      const x = len * (0.14 + 0.7 * (i / 6));
+      const spread = wid * (0.9 - 0.06 * i);
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + len * 0.16, -spread);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x + len * 0.16, spread);
+      ctx.stroke();
+    }
+  }
+}
+
+function backLeafArt(ctx, lf, rnd, a) {
+  const len = lf.len;
+  const wid = lf.wid;
+
+  ctx.globalAlpha = a * 0.62;
+  ctx.strokeStyle = css(mix(lf.base, [0, 0, 0], 0.2));
+  ctx.lineWidth = len * 0.013;
+  ctx.beginPath();
+  ctx.moveTo(-len * 0.17, 0);
+  ctx.lineTo(0, 0);
+  ctx.stroke();
+
+  leafOutline(ctx, len, wid, lf.j);
+  const g = ctx.createLinearGradient(0, -wid, 0, wid);
+  g.addColorStop(0, css(mix(lf.base, [255, 255, 255], 0.18)));
+  g.addColorStop(0.55, css(lf.base));
+  g.addColorStop(1, css(mix(lf.base, [0, 0, 0], 0.24)));
+  ctx.fillStyle = g;
+  ctx.fill();
+
+  ctx.globalAlpha = a * 0.96;
+  ctx.save();
+  leafOutline(ctx, len, wid, lf.j);
+  ctx.clip();
+  leafPattern(ctx, lf.pat, len, wid, rnd, lf.tint);
+  ctx.restore();
+
+  ctx.strokeStyle = css(mix(lf.tint, [0, 0, 0], 0.1));
+  ctx.lineWidth = len * 0.012;
+  leafOutline(ctx, len, wid, lf.j);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(len * 0.03, 0);
+  ctx.lineTo(len * 0.93, 0);
+  ctx.stroke();
+}
+
+function drawBackdrop(ctx, W, H, model, t, v) {
+  const back = model.back;
+  if (!back || !back.length) return;
+  for (let i = 0; i < back.length; i++) {
+    const lf = back[i];
+    const p = smooth(lf.a0, lf.a0 + lf.ad, t);
+    if (p <= 0.002) continue;
+    ctx.save();
+    ctx.translate(v.ox + lf.x * v.scale, v.oy + lf.y * v.scale);
+    ctx.rotate(lf.ang);
+    ctx.scale(v.scale, v.scale);
+    ctx.beginPath();
+    ctx.rect(-lf.len * 0.32, -lf.wid * 2.6, lf.len * (0.32 + 1.12 * p), lf.wid * 5.2);
+    ctx.clip();
+    backLeafArt(ctx, lf, mulberry32(lf.seed), lf.alpha * smooth(0, 0.4, p));
+    ctx.restore();
+  }
+
+  // keep the middle quiet so the bouquet stays the thing you look at
+  const gx = v.ox + 0.5 * v.scale;
+  const gy = v.oy + 0.5 * v.scale;
+  const vg = ctx.createRadialGradient(gx, gy, Math.min(W, H) * 0.05, gx, gy, Math.max(W, H) * 0.62);
+  vg.addColorStop(0, 'rgba(5,5,10,0.58)');
+  vg.addColorStop(0.5, 'rgba(5,5,10,0.34)');
+  vg.addColorStop(1, 'rgba(5,5,10,0)');
+  ctx.fillStyle = vg;
+  ctx.fillRect(0, 0, W, H);
+}
+
 // --------------------------------------------------------------------- build
 
 function buildBouquet(seed = 7) {
@@ -442,8 +768,13 @@ function buildBouquet(seed = 7) {
   babysBreath(beads, rnd, 0.66, 0.21, 0.09, 4.3, 0.9, 0.9);
 
   beads.sort((a, b) => a.delay - b.delay);
+  for (const b of beads) b.delay *= TIME_SCALE;
 
-  return { beads, petals: makePetals(mulberry32(seed + 31), 18) };
+  return {
+    beads,
+    petals: makePetals(mulberry32(seed + 31), 18),
+    back: makeBackLeaves(mulberry32(seed + 91)),
+  };
 }
 
 // --------------------------------------------------------------------- petals
@@ -455,7 +786,7 @@ function makePetals(rnd, n) {
       x: 0.12 + rnd() * 0.76,
       y: 0.08 + rnd() * 0.26,
       travel: 0.62 + rnd() * 0.36,
-      period: 5.5 + rnd() * 5.5,
+      period: 7 + rnd() * 6,
       phase: rnd(),
       sway: 0.02 + rnd() * 0.04,
       size: 0.7 + rnd() * 0.9,
@@ -474,9 +805,9 @@ function view(W, H) {
 }
 
 function drawPetals(ctx, model, t, v) {
-  if (t < 1.1) return;
+  if (t < PETAL_START) return;
   for (const p of model.petals) {
-    const age = t - 1.1;
+    const age = t - PETAL_START;
     const progress = (age / p.period + p.phase) % 1;
     const alpha = smooth(0, 0.1, progress) * (1 - smooth(0.7, 1, progress));
     if (alpha <= 0.01) continue;
@@ -529,6 +860,8 @@ function drawFrame(ctx, W, H, model, t, dpr = 1) {
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
+  drawBackdrop(ctx, W, H, model, t, v);
+
   const beads = model.beads;
   const n = cutoff(beads, t);
   const d = 1 / dpr;
@@ -537,7 +870,7 @@ function drawFrame(ctx, W, H, model, t, dpr = 1) {
     const bx = v.ox + b.x * v.scale;
     const by = v.oy + b.y * v.scale;
     const rr0 = r * b.sz;
-    const p = (t - b.delay) / 0.26;
+    const p = (t - b.delay) / BEAD_POP;
     if (p >= 1) {
       const x0 = Math.round((bx - rr0) * dpr) * d;
       const y0 = Math.round((by - rr0) * dpr) * d;
@@ -598,6 +931,8 @@ function renderSettled(model, W, H, dpr = 1) {
   octx.globalCompositeOperation = 'source-over';
   return out;
 }
+</script>
+<script id="boot">
 (function () {
     var MODEL = buildBouquet(7);
     var canvas = document.getElementById('art');
@@ -608,7 +943,7 @@ function renderSettled(model, W, H, dpr = 1) {
     var w = 0, h = 0, dpr = 1, raf = 0, t0 = 0, running = false, settled = null, noted = false;
 
     function paint(t) {
-        if (!noted && t >= GROW_END - 0.2) { noted = true; note.className = 'bq-note is-in'; }
+        if (!noted && t >= GROW_END - 1.0) { noted = true; note.className = 'bq-note is-in'; }
         if (t < GROW_END) { drawFrame(ctx, w, h, MODEL, t, dpr); return; }
         if (!settled) settled = renderSettled(MODEL, w, h, dpr);
         drawSettled(ctx, w, h, MODEL, settled, t, dpr);
