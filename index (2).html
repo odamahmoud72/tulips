@@ -212,15 +212,37 @@ body {
     pointer-events: none;
 }
 .words.is-in { opacity: 1; transform: none; }
-.words .l1 { font-size: 16.5px; color: #ffd9e6; letter-spacing: 0.01em; }
-.words .l2 {
+.words .w {
     font-size: 13.5px;
-    line-height: 1.5;
+    line-height: 1.55;
     color: #c9a6bd;
-    max-width: 300px;
+    max-width: 310px;
+}
+.ded {
+    position: absolute;
+    left: 0; right: 0;
+    bottom: 19%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 0 26px;
+    text-align: center;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
+    font-size: 16.5px;
+    letter-spacing: 0.01em;
+    color: #ffd9e6;
+    opacity: 0;
+    transform: translateY(8px);
+    transition: opacity 1.4s ease, transform 1.4s ease;
+    pointer-events: none;
+}
+.ded.is-in { opacity: 1; transform: none; }
+.ded .emo {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif;
+    font-style: normal;
 }
 @media (prefers-reduced-motion: reduce) {
-    .intro, .panel, .count, .words { transition-duration: 0.01ms; }
+    .intro, .panel, .count, .words, .ded { transition-duration: 0.01ms; }
     .caret { animation: none; }
 }
 </style>
@@ -233,9 +255,13 @@ body {
             <p>I couldn't hand you flowers today, so I grew you some. Press start.</p>
             <button type="button" class="start" id="start"><span class="tri">&#9654;</span> Start</button>
         </div>
+        <div class="ded" id="ded">
+            <span>For my Ree2aa <span class="emo">&#9757;&#127995;&#128151;</span></span>
+        </div>
         <div class="words" id="words">
-            <span class="l1">For you, Ree2tyy &#127799;</span>
-            <span class="l2">I couldn't hand you flowers today, so I grew you some.</span>
+            <span class="w">Everyone thinks a flower that droops is a flower that's finished.</span>
+            <span class="w">But look at it now, deeper and still opening.</span>
+            <span class="w">It didn't die. It just moved to the next stage.</span>
         </div>
     </div>
     <section class="panel" id="panel" aria-hidden="true">
@@ -1878,6 +1904,7 @@ var codeEl = document.getElementById('code');
 var panelEl = document.getElementById('panel');
 var introEl = document.getElementById('intro');
 var wordsEl = document.getElementById('words');
+var dedEl = document.getElementById('ded');
 var countEl = document.getElementById('count');
 var clockEl = document.getElementById('clock');
 var skipEl = document.getElementById('skip');
@@ -1960,6 +1987,7 @@ function resetAll() {
     wiltStarted = false;
     mode = 'intro';
     wordsEl.classList.remove('is-in');
+    dedEl.classList.remove('is-in');
     countEl.classList.remove('is-gone');
     panelEl.classList.remove('is-in');
     panelEl.setAttribute('aria-hidden', 'true');
@@ -2000,6 +2028,7 @@ function startWilt() {
         panelEl.setAttribute('aria-hidden', 'true');
         countEl.classList.add('is-gone');
     }, 900);
+    setTimeout(function () { dedEl.classList.remove('is-in'); }, 1200);
     setTimeout(function () { wordsEl.classList.add('is-in'); }, 1900);
 }
 
@@ -2048,6 +2077,7 @@ function boot() {
         introEl.classList.add('is-gone');
         panelEl.classList.add('is-in');
         panelEl.setAttribute('aria-hidden', 'false');
+        setTimeout(function () { dedEl.classList.add('is-in'); }, 900);
         setTimeout(function () { if (mode === 'intro') startSequence(); }, 420);
     });
 
@@ -2058,6 +2088,7 @@ function boot() {
             introEl.classList.add('is-gone');
             panelEl.classList.add('is-in');
             panelEl.setAttribute('aria-hidden', 'false');
+            dedEl.classList.add('is-in');
             startSequence();
         }, 60);
     });
