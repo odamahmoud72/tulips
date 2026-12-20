@@ -630,8 +630,8 @@ function drawTulip(c, f, bloom, wilt, sway) {
     var md = mixc(ink, [10, 6, 12], 0.18);
     var lt = mixc(ink, [255, 240, 248], 0.34);
     var sc = lerp(0.25, 1, bloom);
-    var droop = wilt * (0.85 + f.seed * 0.5);
-    var tilt = f.tilt + droop * (f.tilt >= 0 ? 1.45 : -1.45) + sway;
+    var droop = wilt * (0.55 + f.seed * 0.28);
+    var tilt = f.tilt + droop * (f.tilt >= 0 ? 1 : -1) + sway;
 
     c.save();
     c.translate(f.hx, f.hy);
@@ -691,8 +691,8 @@ function drawTulip(c, f, bloom, wilt, sway) {
 
 function headPos(f, wilt) {
     if (wilt <= 0.001) return [f.hx, f.hy];
-    var out = wilt * ((f.hx - 50) * 0.1 + (f.hx < 50 ? -1 : 1) * (1.2 + f.seed * 1.6));
-    var drop = wilt * (9 + f.seed * 9);
+    var out = wilt * ((f.hx - 50) * 0.1 + (f.hx < 50 ? -1 : 1) * (1.0 + f.seed * 1.2));
+    var drop = wilt * (12 + f.seed * 12);
     var nx = clamp(f.hx + out, 11, 89);
     return [nx, f.hy + drop];
 }
@@ -1090,11 +1090,12 @@ function pastMoment() {
 function pad(n) { return n < 10 ? '0' + n : String(n); }
 function tickClock() {
     var d = TARGET - Date.now();
-    if (FORCE_WILT || d <= 0) {
+    if (d <= 0) {
+        countEl.classList.add('is-gone');
         if (!wiltStarted && mode === 'done') startWilt();
-        if (d <= 0) countEl.classList.add('is-gone');
         return;
     }
+    if (FORCE_WILT && !wiltStarted && mode === 'done') startWilt();
     var s = Math.floor(d / 1000);
     var days = Math.floor(s / 86400);
     var h = Math.floor((s % 86400) / 3600);
@@ -1107,7 +1108,6 @@ function tickClock() {
 function boot() {
     layout();
     buildScene();
-    if (FORCE_WILT) countEl.classList.add('is-gone');
     var last = performance.now();
     function frame(now) {
         var dt = Math.min(0.05, (now - last) / 1000);
