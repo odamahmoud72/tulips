@@ -227,7 +227,7 @@ body {
     align-items: center;
     padding: 0 26px;
     text-align: center;
-    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif;
+    font-family: system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji";
     font-size: 16.5px;
     letter-spacing: 0.01em;
     color: #ffd9e6;
@@ -237,6 +237,10 @@ body {
     pointer-events: none;
 }
 .ded.is-in { opacity: 1; transform: none; }
+.ded .emo {
+    font-family: "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", "Twemoji Mozilla", sans-serif;
+    font-style: normal;
+}
 @media (prefers-reduced-motion: reduce) {
     .intro, .panel, .count, .words, .ded { transition-duration: 0.01ms; }
     .caret { animation: none; }
@@ -252,7 +256,7 @@ body {
             <button type="button" class="start" id="start"><span class="tri">&#9654;</span> Start</button>
         </div>
         <div class="ded" id="ded">
-            <span>For you, Ree2tyy &#127799;</span>
+            <span>For my Ree2aa <span class="emo">&#9757;&#127995;&#128151;</span></span>
         </div>
         <div class="words" id="words">
             <span class="w">Everyone thinks a flower that droops is a flower that's finished.</span>
