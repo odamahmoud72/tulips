@@ -1861,9 +1861,9 @@ function drawButterfly(ctx, t, wilt, back) {
     var ang = t * 0.58 + 0.6;
     var depth = Math.sin(ang);
     if ((depth < 0) !== !!back) return;
-    var cx = 50 + Math.cos(ang) * 41;
-    var cy = 60 + depth * 29;
-    var s = 0.82 + 0.2 * (depth * 0.5 + 0.5);
+    var cx = 50 + Math.cos(ang) * 35;
+    var cy = 59 + depth * 26;
+    var s = 0.98 + 0.22 * (depth * 0.5 + 0.5);
     var flap = 0.30 + 0.70 * Math.abs(Math.sin(t * 7.2));
     var dir, side;
     for (side = 0; side < 2; side++) {
