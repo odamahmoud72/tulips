@@ -1827,7 +1827,7 @@ function render(dt) {
 
 
 // ---------------------------------------------------------- the blue butterfly
-var BF_BEAD = 0.86;
+var BF_BEAD = 0.72;
 var BF_DEEP = [16, 44, 116];
 var BF_MID = [44, 104, 216];
 var BF_LIGHT = [138, 190, 250];
@@ -1857,25 +1857,19 @@ function bfBlob(ctx, cx, cy, rx, ry, rot, wilt, shade) {
     }
 }
 
-function drawButterfly(ctx, t, wilt, back) {
-    var ang = t * 0.58 + 0.6;
-    var depth = Math.sin(ang);
-    if ((depth < 0) !== !!back) return;
-    var cx = 50 + Math.cos(ang) * 35;
-    var cy = 59 + depth * 26;
-    var s = 0.98 + 0.22 * (depth * 0.5 + 0.5);
-    var flap = 0.30 + 0.70 * Math.abs(Math.sin(t * 7.2));
+function drawOneButterfly(ctx, cx, cy, s, flap, wilt) {
     var dir, side;
     for (side = 0; side < 2; side++) {
         dir = side ? 1 : -1;
         bfBlob(ctx, cx + dir * 6.6 * s, cy - 3.4 * s, 7.2 * s * flap, 5.6 * s, dir * 0.34, wilt, dir);
         bfBlob(ctx, cx + dir * 5.2 * s, cy + 3.6 * s, 5.0 * s * flap, 4.2 * s, dir * 0.14, wilt, dir);
     }
+    var half = Math.max(2, Math.round(5.2 * s / BF_BEAD));
     var k;
-    for (k = -5; k <= 5; k++) {
-        var bw = k === -5 || k === 5 ? 1 : 2;
+    for (k = -half; k <= half; k++) {
+        var bw = (k === -half || k === half) ? 1 : 2;
         for (var q = 0; q < bw; q++) {
-            var col = mixc(BF_DEEP, BF_LIGHT, 0.35 - 0.25 * Math.abs(k) / 5);
+            var col = mixc(BF_DEEP, BF_LIGHT, 0.35 - 0.25 * Math.abs(k) / half);
             if (wilt > 0.01) col = mixc(col, [148, 112, 138], wilt * 0.45);
             ctx.fillStyle = rgb(col);
             ctx.fillRect(Math.round(cx + (q - 0.5) * BF_BEAD), Math.round(cy + k * BF_BEAD), Math.ceil(BF_BEAD), Math.ceil(BF_BEAD));
@@ -1884,8 +1878,28 @@ function drawButterfly(ctx, t, wilt, back) {
     for (side = 0; side < 2; side++) {
         dir = side ? 1 : -1;
         ctx.fillStyle = rgb(mixc(BF_DEEP, BF_LIGHT, 0.5));
-        ctx.fillRect(Math.round(cx + dir * 1.6), Math.round(cy - 6.0), Math.ceil(BF_BEAD), Math.ceil(BF_BEAD));
-        ctx.fillRect(Math.round(cx + dir * 2.6), Math.round(cy - 7.2), Math.ceil(BF_BEAD), Math.ceil(BF_BEAD));
+        ctx.fillRect(Math.round(cx + dir * 1.5 * s), Math.round(cy - 6.2 * s), Math.ceil(BF_BEAD), Math.ceil(BF_BEAD));
+        ctx.fillRect(Math.round(cx + dir * 2.6 * s), Math.round(cy - 7.6 * s), Math.ceil(BF_BEAD), Math.ceil(BF_BEAD));
+    }
+}
+
+// A few small butterflies, each on its own slow loop round the bouquet.
+var BF_FLOCK = [
+    { r: 33, ry: 24, cy: 58, sp: 0.55, ph: 0.6, s: 0.53, fl: 7.0 },
+    { r: 26, ry: 18, cy: 54, sp: -0.72, ph: 2.5, s: 0.45, fl: 8.6 },
+    { r: 39, ry: 30, cy: 63, sp: 0.43, ph: 4.2, s: 0.57, fl: 6.2 },
+    { r: 30, ry: 21, cy: 68, sp: -0.38, ph: 5.4, s: 0.40, fl: 9.4 }
+];
+
+function drawButterfly(ctx, t, wilt, back) {
+    for (var i = 0; i < BF_FLOCK.length; i++) {
+        var f = BF_FLOCK[i];
+        var ang = t * f.sp + f.ph;
+        var depth = Math.sin(ang);
+        if ((depth < 0) !== !!back) continue;
+        var s = f.s * (0.88 + 0.2 * (depth * 0.5 + 0.5));
+        var flap = 0.30 + 0.70 * Math.abs(Math.sin(t * f.fl + f.ph));
+        drawOneButterfly(ctx, 50 + Math.cos(ang) * f.r, f.cy + depth * f.ry, s, flap, wilt);
     }
 }
 
